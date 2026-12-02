@@ -23,35 +23,16 @@ const hello = (req: Request): sms.DeviceHello => ({
   appVersion: String(req.headers["x-app-version"] || ""),
 });
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** The longest a phone may be held waiting. The phone asks again straight away, so a message waits at most ~2 seconds. */
-const MAX_WAIT_SEC = 25;
-const WAIT_STEP_MS = 2000;
-
 smsGatewayRouter.get(
   "/next",
   asyncHandler(async (req, res) => {
     if (!deviceId(req)) throw ApiError.badRequest("X-Device-Id header required");
-    // ?wait=25 holds the request open until there is a message (or the time is up): a phone that waits like this needs
-    // one request every ~25 seconds instead of one every 3, which is what saves its battery.
-    const wait = Math.min(MAX_WAIT_SEC, Math.max(0, Number(req.query.wait) || 0));
-    const until = Date.now() + wait * 1000;
-    let closed = false;
-    req.on("close", () => (closed = true));
-    for (;;) {
-      const msg = await sms.claimNext(hello(req));
-      if (msg) {
-        res.set("X-Queue-Pending", String(await sms.relayPendingFor("both")));
-        res.json(msg);
-        return;
-      }
-      if (closed || Date.now() + WAIT_STEP_MS > until) break;
-      await sleep(WAIT_STEP_MS);
-    }
-    if (!closed) {
-      res.set("X-Queue-Pending", String(await sms.relayPendingFor("both")));
+    const msg = await sms.claimNext(hello(req));
+    if (!msg) {
       res.status(204).end();
+      return;
     }
+    res.json(msg);
   })
 );
 
@@ -176,50 +157,5 @@ smsConsoleRouter.post(
   asyncHandler(async (req, res) => {
     const id = await sms.queueTest(String(req.body?.phoneNumber ?? ""), String(req.body?.message ?? ""));
     res.json({ ok: true, id });
-  })
-);
-
-/**
- * The websites' door (ggnHome, Shine One...): "Authorization: Bearer <that website's relay key>". They hand over an SMS here and
- * ask what became of it; they never talk to the phones. Keys are set in SMS_RELAY_KEYS ("ggnhome=...,shine=...").
- */
-export const smsRelayRouter = Router();
-const relayHits = new Map<string, { n: number; until: number }>();
-const RELAY_PER_MINUTE = 120;
-
-smsRelayRouter.use((req, _res, next) => {
-  const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  const service = Object.keys(env.smsRelayKeys).find((name) => sms.verifyKey(token, env.smsRelayKeys[name]));
-  if (!service) return next(ApiError.unauthorized("Bad relay key"));
-  (req as Request & { relayService?: string }).relayService = service;
-  // A website that goes wild (a bug, or a stolen key) cannot flood the phones.
-  const hit = relayHits.get(service);
-  const cur = hit && hit.until > Date.now() ? hit : { n: 0, until: Date.now() + 60 * 1000 };
-  cur.n += 1;
-  relayHits.set(service, cur);
-  if (cur.n > RELAY_PER_MINUTE) return next(ApiError.tooManyRequests("Too many messages. Slow down."));
-  next();
-});
-const relayService = (req: Request) => (req as Request & { relayService?: string }).relayService as string;
-
-smsRelayRouter.post(
-  "/send",
-  asyncHandler(async (req, res) => {
-    const out = await sms.queueRelay(relayService(req), req.body ?? {});
-    res.status(202).json(out);
-  })
-);
-
-smsRelayRouter.get(
-  "/health",
-  asyncHandler(async (req, res) => {
-    res.json(await sms.relayHealth(relayService(req)));
-  })
-);
-
-smsRelayRouter.get(
-  "/:id",
-  asyncHandler(async (req, res) => {
-    res.json(await sms.relayStatus(relayService(req), req.params.id));
   })
 );

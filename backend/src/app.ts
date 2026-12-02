@@ -34,7 +34,7 @@ import sharedDocumentRoutes from "./routes/sharedDocumentRoutes";
 import vehicleRoutes from "./routes/vehicleRoutes";
 import weeklySummaryRoutes from "./routes/weeklySummaryRoutes";
 import leadRoutes from "./routes/leadRoutes";
-import { smsConsoleRouter, smsGatewayRouter, smsRelayRouter } from "./routes/smsRoutes";
+import { smsConsoleRouter, smsGatewayRouter } from "./routes/smsRoutes";
 
 export function createApp(): Express {
   const app = express();
@@ -91,7 +91,6 @@ export function createApp(): Express {
   app.use("/api/leads", leadRoutes);
   app.use("/api/sms-gateway", smsGatewayRouter);
   app.use("/api/sms-console", smsConsoleRouter);
-  app.use("/api/sms-relay", smsRelayRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

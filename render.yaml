@@ -42,10 +42,6 @@ services:
       # SMS Service: one shared key, the same value as SMS_KEY on the ggnHome server and in the Android app.
       - key: SMS_KEY
         sync: false
-      # SMS relay: one key per website that hands its SMS to this server, written name=key,name=key
-      # (e.g. ggnhome=<long random>,shine=<long random>). Each website keeps only its own key.
-      - key: SMS_RELAY_KEYS
-        sync: false
       # Must be IDENTICAL on every server the app can fail over to, or a login made on one
       # server is rejected by the other. Copy the same values from backend/.env.
       - key: JWT_ACCESS_SECRET

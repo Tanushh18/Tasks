@@ -10,19 +10,6 @@ function required(name: string, fallback?: string): string {
   return value;
 }
 
-/** "ggnhome=key1,shine=key2" -> { ggnhome: "key1", shine: "key2" }. Names are lower-cased; blank or malformed entries are skipped. */
-function parseRelayKeys(raw: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const part of raw.split(",")) {
-    const i = part.indexOf("=");
-    if (i < 1) continue;
-    const name = part.slice(0, i).trim().toLowerCase();
-    const key = part.slice(i + 1).trim();
-    if (/^[a-z0-9_-]{1,30}$/.test(name) && key) out[name] = key;
-  }
-  return out;
-}
-
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? "development",
   port: Number(process.env.PORT ?? 4000),
@@ -56,9 +43,6 @@ export const env = {
   // everyone. (SMS_DEVICE_KEY / SMS_CONSOLE_KEY are still read, so an older setup keeps working.)
   smsDeviceKey: process.env.SMS_KEY ?? process.env.SMS_DEVICE_KEY ?? (process.env.NODE_ENV === "production" ? "" : "test123"),
   smsConsoleKey: process.env.SMS_KEY ?? process.env.SMS_CONSOLE_KEY ?? (process.env.NODE_ENV === "production" ? "" : "console-test"),
-  // SMS relay: the websites (ggnHome, Shine One...) hand their SMS to this server, and the phones send them. One key per
-  // website, written "name=key,name=key" (e.g. SMS_RELAY_KEYS="ggnhome=...,shine=..."). Unset in production = relay refuses everyone.
-  smsRelayKeys: parseRelayKeys(process.env.SMS_RELAY_KEYS ?? (process.env.NODE_ENV === "production" ? "" : "ggnhome=relay-ggnhome-test,shine=relay-shine-test")),
   geminiApiKey: process.env.GEMINI_API_KEY ?? "",
   geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.6-flash",
   adminMobileNumbers: (
